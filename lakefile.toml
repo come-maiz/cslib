@@ -18,7 +18,7 @@ weak.linter.unicodeLinter = false
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
-rev = "v4.37.0-rc2"
+rev = "3b36ca1546778cea511923bb119cf6ff5d255248"
 
 [[lean_lib]]
 name = "Cslib"
