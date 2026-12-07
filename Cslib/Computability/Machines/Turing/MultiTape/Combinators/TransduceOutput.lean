@@ -192,24 +192,18 @@ private lemma exists_runPath_step {m l : ℕ} (hemit : ∀ q b, (tr.emit q b).le
     length_transduced_le tr hemit hfinal a.state.isNone (tr.mtr tr.start out) a.output
   have hs := step_of_running tr (tm := tm) (n := m + l) (e := cfg tr c) (a := a) (w := w) rfl rfl
     rfl (hw.trans (by split <;> lia))
-  let next := (tm.transduceOutput tr (m + l)).step (cfg tr c)
-  have hrun (i : ℕ) (hi : i ≤ w.tail.length) :
-      (tm.transduceOutput tr (m + l)).runFrom (cfg tr c) (i + 1) =
-        { next with
-          state := nextState a.state (tr.mtr (tr.mtr tr.start out) a.output.toList)
-            (w.tail.drop i) (by grind)
-          output := next.output ++ w.tail.take i } := by
-    rw [runFrom, Function.iterate_succ_apply, ← runFrom,
-      runFrom_of_pending tr (by rw [hs]; rfl) hi]
+  let sim := tm.transduceOutput tr (m + l)
+  have hrun (i : ℕ) (hi : i ≤ w.tail.length) :=
+    (show sim.runFrom (cfg tr c) (i + 1) = sim.runFrom (sim.step (cfg tr c)) i by
+      rw [runFrom, Function.iterate_succ_apply, ← runFrom]).trans
+        (runFrom_of_pending tr (by rw [hs]; rfl) hi)
   have hout : (cfg (n := m + l) tr (a.apply c)).output =
       (cfg (n := m + l) tr c).output ++ w := by
     simp [cfg, c, Action.apply, transduced_append, w]
   rw [show tm.step c = a.apply c from step_of_state rfl]
   refine ⟨.ofDeterministic _ (cfg tr c) (w.tail.length + 1), rfl, ?_, ?_, ?_, ?_⟩
   · change (tm.transduceOutput tr (m + l)).runFrom (cfg tr c) (w.tail.length + 1) = _
-    rw [hrun _ le_rfl]
-    dsimp only [next]
-    rw [hs]
+    rw [hrun _ le_rfl, hs]
     simp only [List.drop_length, List.take_length]
     ext <;> simp [cfg, nextState, Action.apply, transduced_append, Cslib.FLTS.mtr_append_eq,
       ← List.take_one, ← List.drop_one, w, c]
@@ -221,13 +215,8 @@ private lemma exists_runPath_step {m l : ℕ} (hemit : ∀ q b, (tr.emit q b).le
     omega
   · rintro _ ⟨⟨_ | i, hi⟩, rfl⟩
     · exact .inl rfl
-    · refine .inr ?_
-      change ((tm.transduceOutput tr (m + l)).runFrom (cfg tr c) (i + 1)).workTapePos = _
-      change i + 1 < w.tail.length + 1 + 1 at hi
-      rw [hrun i (by omega)]
-      dsimp only [next]
-      rw [hs]
-      rfl
+    · change i + 1 < w.tail.length + 1 + 1 at hi
+      exact .inr ((congrArg Cfg.workTapePos (hrun i (by omega))).trans (by rw [hs]; rfl))
 
 /-- A source run path is simulated with the same work-head positions, paying at most
 `max 1 m` steps per source step plus `l` final steps. The number of output symbols added
